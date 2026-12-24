@@ -1,0 +1,87 @@
+---
+- name: préparer les noeuds
+  hosts: swarm
+  become: true
+  gather_facts: false
+  tasks:
+    - name: attendre la connexion SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 300
+
+    - name: attendre la fin de cloud-init
+      ansible.builtin.command: cloud-init status --wait
+      changed_when: false
+
+    - name: vérifier que le daemon docker répond
+      ansible.builtin.command: docker info
+      register: docker_info
+      retries: 5
+      delay: 5
+      until: docker_info.rc == 0
+      changed_when: false
+
+    - name: vérifier l'état local du Swarm
+      ansible.builtin.command: docker info --format '{% raw %}{{.Swarm.LocalNodeState}}{% endraw %}'
+      register: swarm_state
+      changed_when: false
+
+- name: initialiser le Swarm sur manager-1
+  hosts: manager-1
+  become: true
+  gather_facts: false
+  vars:
+    swarm_port: 2377
+  tasks:
+    - name: Initialiser le Swarm
+      community.docker.docker_swarm:
+        state: present
+        advertise_addr: "{{ ansible_host }}:{{ swarm_port }}"
+      when: swarm_state.stdout != 'active'
+
+    - name: Récupérer le token manager
+      ansible.builtin.command: docker swarm join-token -q manager
+      register: manager_token_cmd
+      changed_when: false
+
+    - name: Récupérer le token worker
+      ansible.builtin.command: docker swarm join-token -q worker
+      register: worker_token_cmd
+      changed_when: false
+
+    - name: mémoriser les tokens
+      ansible.builtin.set_fact:
+        swarm_manager_token: "{{ manager_token_cmd.stdout | trim }}"
+        swarm_worker_token: "{{ worker_token_cmd.stdout | trim }}"
+
+- name: Joindre les managers ( un par un)
+  hosts: managers:!manager-1
+  become: true
+  gather_facts: false
+  serial: 1
+  vars:
+    swarm_port: 2377
+  tasks:
+    - name: Joindre en tant que manager
+      community.docker.docker_swarm:
+        state: join
+        advertise_addr: "{{ ansible_host }}:{{ swarm_port }}"
+        join_token: "{{ hostvars['manager-1'].swarm_manager_token }}"
+        remote_addrs:
+          - "{{ hostvars['manager-1'].ansible_host }}:{{ swarm_port }}"
+      when: swarm_state.stdout != 'active'
+
+- name: Joindre les workers
+  hosts: workers
+  become: true
+  gather_facts: false
+  vars:
+    swarm_port: 2377
+  tasks:
+    - name: Joindre en tant que worker
+      community.docker.docker_swarm:
+        state: join
+        advertise_addr: "{{ ansible_host }}:{{ swarm_port }}"
+        join_token: "{{ hostvars['manager-1'].swarm_worker_token }}"
+        remote_addrs:
+          - "{{ hostvars['manager-1'].ansible_host }}:{{ swarm_port }}"
+      when: swarm_state.stdout != 'active'
