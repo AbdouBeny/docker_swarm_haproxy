@@ -32,9 +32,11 @@ resource "lxd_instance" "swarm_node" {
   image = "ubuntu:24.04"
 
   config = {
-    "security.nesting" = "true"
+    "security.nesting"     = "true"
+    "security.privileged"  = "true"
+    "linux.kernel_modules" = "overlay,br_netfilter,ip_vs,ip_vs_rr,xt_ipvs,xt_conntrack"
     "boot.autostart"       = "true"
-    "cloud-init.user-data"       = templatefile("${path.module}/cloud-init.yaml", {} )
+    "cloud-init.user-data" = templatefile("${path.module}/cloud-init.yaml", {})
   }
 
   device {
@@ -44,6 +46,14 @@ resource "lxd_instance" "swarm_node" {
       "nictype"       = "bridged"
       "parent"        = lxd_network.swarm_bridge.name
       "ipv4.address" = each.value.ip
+    }
+  }
+  device {
+    name = "wpdata"
+    type = "disk"
+    properties = {
+      "source" = "/srv/wp-html"
+      "path"   = "/srv/wp-html"
     }
   }
 }
