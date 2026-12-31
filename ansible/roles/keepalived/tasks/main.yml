@@ -1,0 +1,19 @@
+---
+- name: installer keepalived
+  ansible.builtin.apt:
+    name: keepalived
+    state: present
+    update_cache: true
+
+- name: configurer keepalived
+  ansible.builtin.template:
+    src: keepalived.conf.j2
+    dest: /etc/keepalived/keepalived.conf
+    mode: "0600"
+  notify: redémarrer keepalived
+
+- name: démarrer keepalived
+  ansible.builtin.service:
+    name: keepalived
+    state: started
+    enabled: true

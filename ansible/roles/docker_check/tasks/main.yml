@@ -1,0 +1,13 @@
+---
+- name: vérifier que le daemon docker répond
+  ansible.builtin.command: docker info
+  register: docker_info
+  retries: 5
+  delay: 5
+  until: docker_info.rc == 0
+  changed_when: false
+
+- name: vérifier l'état local du Swarm
+  ansible.builtin.command: docker info --format '{% raw %}{{.Swarm.LocalNodeState}}{% endraw %}'
+  register: swarm_state
+  changed_when: false

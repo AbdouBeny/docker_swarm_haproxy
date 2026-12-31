@@ -1,0 +1,27 @@
+---
+- name: créer les secrets
+  community.docker.docker_secret:
+    name: "{{ item }}"
+    data: "{{ lookup('ansible.builtin.password', playbook_dir ~ '/.secrets/' ~ item, length=32, chars=['ascii_letters', 'digits']) }}"
+    state: present
+  loop:
+    - db_password
+    - db_root_password
+  no_log: true
+
+- name: copier le fichier de stack
+  ansible.builtin.copy:
+    src: wordpress-stack.yml
+    dest: /root/wordpress-stack.yml
+    mode: "0600"
+  register: stack_file
+
+- name: vérifier si le service existe déja
+  ansible.builtin.command: docker service inspect wp_wordpress
+  register: wp_service
+  failed_when: false
+  changed_when: false
+
+- name: déployer la stack
+  ansible.builtin.command: docker stack deploy --detach=true -c /root/wordpress-stack.yml wp
+  when: wp_service.rc != 0 or stack_file.changed

@@ -1,0 +1,35 @@
+---
+- name: installer nginx et curl
+  ansible.builtin.apt:
+    name: [nginx, curl]
+    state: present
+
+- name: désactiver le site nginx par défaut
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: recharger nginx
+
+- name: configurer nginx
+  ansible.builtin.template:
+    src: nginx-lb.conf.j2
+    dest: /etc/nginx/conf.d/wordpress-lb.conf
+    mode: "0644"
+  notify: recharger nginx
+
+- name: faire confiance aux HAProxy
+  ansible.builtin.template:
+    src: behind-haproxy.conf.j2
+    dest: /etc/nginx/conf.d/00-behind-haproxy.conf
+    mode: "0644"
+  notify: recharger nginx
+
+- name: valider la configuration nginx
+  ansible.builtin.command: nginx -t
+  changed_when: false
+
+- name: démarrer nginx
+  ansible.builtin.service:
+    name: nginx
+    state: started
+    enabled: true

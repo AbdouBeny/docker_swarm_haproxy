@@ -1,0 +1,13 @@
+Include /etc/nginx/modsecurity.conf
+
+SecRuleEngine {{ modsec_engine }}
+
+# 64 Mo, pour les envois de médias WordPress
+SecRequestBodyLimit 67108864
+SecAuditLog /var/log/nginx/modsec_audit.log
+
+# règles OWASP CRS
+Include /etc/modsecurity/crs/crs-setup.conf
+# exclusions WordPress
+SecAction "id:900130,phase:1,nolog,pass,t:none,setvar:tx.crs_exclusions_wordpress=1"
+Include /usr/share/modsecurity-crs/rules/*.conf

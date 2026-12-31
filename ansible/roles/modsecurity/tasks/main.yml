@@ -1,0 +1,33 @@
+---
+- name: installer ModSecurity et les règles OWASP
+  ansible.builtin.apt:
+    name:
+      - nginx
+      - libnginx-mod-http-modsecurity
+      - modsecurity-crs
+    state: present
+    update_cache: true
+  notify: recharger nginx
+
+- name: créer le dossier ModSecurity
+  ansible.builtin.file:
+    path: /etc/nginx/modsec
+    state: directory
+    mode: "0755"
+
+- name: configurer les règles ModSecurity
+  ansible.builtin.template:
+    src: modsecurity-main.conf.j2
+    dest: /etc/nginx/modsec/main.conf
+    mode: "0644"
+  notify: recharger nginx
+
+- name: activer ModSecurity dans nginx
+  ansible.builtin.copy:
+    dest: /etc/nginx/conf.d/modsecurity.conf
+    content: |
+      modsecurity on;
+      modsecurity_rules_file /etc/nginx/modsec/main.conf;
+      client_max_body_size 64m;
+    mode: "0644"
+  notify: recharger nginx

@@ -1,0 +1,54 @@
+---
+- name: préparer les noeuds
+  hosts: swarm
+  gather_facts: false
+  roles:
+    - common
+    - docker_check
+
+- name: initialiser le Swarm sur manager-1
+  hosts: manager-1
+  gather_facts: false
+  tasks:
+    - ansible.builtin.include_role:
+        name: swarm
+        tasks_from: init
+
+- name: joindre les managers (un par un)
+  hosts: managers:!manager-1
+  gather_facts: false
+  serial: 1
+  tasks:
+    - ansible.builtin.include_role:
+        name: swarm
+        tasks_from: join_manager
+
+- name: joindre les workers
+  hosts: workers
+  gather_facts: false
+  tasks:
+    - ansible.builtin.include_role:
+        name: swarm
+        tasks_from: join_worker
+
+- name: déployer la stack WordPress
+  hosts: manager-1
+  gather_facts: false
+  roles:
+    - wordpress_stack
+
+- name: configurer les load balancers
+  hosts: loadbalancers
+  gather_facts: false
+  roles:
+    - common
+    - modsecurity
+    - nginx_lb
+
+- name: configurer HAProxy et keepalived
+  hosts: haproxy
+  gather_facts: false
+  roles:
+    - common
+    - haproxy
+    - keepalived

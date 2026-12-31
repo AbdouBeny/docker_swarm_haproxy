@@ -1,0 +1,21 @@
+---
+- name: Initialiser le Swarm
+  community.docker.docker_swarm:
+    state: present
+    advertise_addr: "{{ ansible_host }}:{{ swarm_port }}"
+  when: swarm_state.stdout != 'active'
+
+- name: Récupérer le token manager
+  ansible.builtin.command: docker swarm join-token -q manager
+  register: manager_token_cmd
+  changed_when: false
+
+- name: Récupérer le token worker
+  ansible.builtin.command: docker swarm join-token -q worker
+  register: worker_token_cmd
+  changed_when: false
+
+- name: mémoriser les tokens
+  ansible.builtin.set_fact:
+    swarm_manager_token: "{{ manager_token_cmd.stdout | trim }}"
+    swarm_worker_token: "{{ worker_token_cmd.stdout | trim }}"

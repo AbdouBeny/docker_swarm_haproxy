@@ -1,0 +1,30 @@
+upstream swarm_wordpress {
+    least_conn;
+{% for node in groups['workers'] %}
+    server {{ hostvars[node].ansible_host }}:80 max_fails=3 fail_timeout=10s;
+{% endfor %}
+}
+
+server {
+    listen 80 default_server;
+    server_name _;
+
+    client_max_body_size 64m;
+ 
+    location = /lb-health {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    location / {
+        proxy_pass http://swarm_wordpress;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $fwd_proto;
+        proxy_connect_timeout 3s;
+        proxy_next_upstream error timeout http_502 http_503;
+        add_header X-Load-Balancer $hostname always;
+    }
+}

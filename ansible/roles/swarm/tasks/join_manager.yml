@@ -1,0 +1,9 @@
+---
+- name: Joindre en tant que manager
+  community.docker.docker_swarm:
+    state: join
+    advertise_addr: "{{ ansible_host }}:{{ swarm_port }}"
+    join_token: "{{ hostvars['manager-1'].swarm_manager_token }}"
+    remote_addrs:
+      - "{{ hostvars['manager-1'].ansible_host }}:{{ swarm_port }}"
+  when: swarm_state.stdout != 'active'

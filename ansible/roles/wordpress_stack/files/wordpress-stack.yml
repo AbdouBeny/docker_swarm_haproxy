@@ -16,6 +16,7 @@ services:
     networks:
       - backend
     deploy:
+      endpoint_mode: dnsrr
       replicas: 1
       placement:
         constraints:
@@ -38,12 +39,16 @@ services:
       - target: 80
         published: 80
         protocol: tcp
-        mode: ingress
+        mode: host
     networks:
       - frontend
       - backend
     deploy:
-      replicas: 3
+      mode: global
+      endpoint_mode: dnsrr
+      placement:
+        constraints:
+          - node.role == worker
       update_config:
         parallelism: 1
         delay: 10s

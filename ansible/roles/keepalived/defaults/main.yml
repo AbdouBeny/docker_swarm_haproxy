@@ -1,0 +1,2 @@
+---
+vrrp_password: "{{ lookup('ansible.builtin.password', playbook_dir ~ '/.secrets/vrrp_password', length=8, chars=['ascii_letters', 'digits']) }}"

@@ -1,0 +1,61 @@
+---
+- name: créer le dossier du certificat (poste de contrôle)
+  ansible.builtin.file:
+    path: "{{ cert_dir }}"
+    state: directory
+    mode: "0700"
+  delegate_to: localhost
+  become: false
+  run_once: true
+  vars:
+    ansible_become: false
+
+- name: générer un certificat auto-signé (poste de contrôle)
+  ansible.builtin.command: >
+    openssl req -x509 -newkey rsa:2048 -nodes -days 365
+    -keyout {{ cert_dir }}/key.pem -out {{ cert_dir }}/cert.pem
+    -subj /CN={{ site_name }}
+    -addext subjectAltName=DNS:{{ site_name }},IP:{{ vip }}
+  args:
+    creates: "{{ cert_dir }}/cert.pem"
+  delegate_to: localhost
+  become: false
+  run_once: true
+  vars:
+    ansible_become: false
+
+- name: installer HAProxy
+  ansible.builtin.apt:
+    name: haproxy
+    state: present
+    update_cache: true
+
+- name: créer le dossier des certificats
+  ansible.builtin.file:
+    path: /etc/haproxy/certs
+    state: directory
+    mode: "0700"
+
+- name: installer le certificat et la clé
+  ansible.builtin.copy:
+    content: |
+      {{ lookup('ansible.builtin.file', cert_dir ~ '/cert.pem') }}
+      {{ lookup('ansible.builtin.file', cert_dir ~ '/key.pem') }}
+    dest: /etc/haproxy/certs/wordpress.pem
+    mode: "0600"
+  no_log: true
+  notify: recharger haproxy
+
+- name: configurer HAProxy
+  ansible.builtin.template:
+    src: haproxy.cfg.j2
+    dest: /etc/haproxy/haproxy.cfg
+    mode: "0644"
+    validate: haproxy -c -f %s
+  notify: recharger haproxy
+
+- name: démarrer HAProxy
+  ansible.builtin.service:
+    name: haproxy
+    state: started
+    enabled: true
